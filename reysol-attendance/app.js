@@ -49,6 +49,33 @@ const SECTION_LABELS = {
 // Caching Constants
 const STORAGE_KEY = 'reysol_attendance_data';
 
+// Helper: Resolve status label per match (Away Free supports custom openingBefore)
+function getStatusLabel(opt, match) {
+    if (!opt) return '';
+    const isAway = match && match.location === 'away';
+    if (isAway && opt.id === 1) {
+        return match.openingBefore ? `開場${match.openingBefore}まで` : '開場前まで';
+    }
+    if (isAway && opt.id === 4) {
+        return 'ゴール裏以外';
+    }
+    return opt.label;
+}
+
+// Helper: Build openingBefore text from number input and unit select (empty -> '')
+function buildOpeningBefore(numId, unitId) {
+    const numRaw = document.getElementById(numId)?.value?.trim();
+    const unit = document.getElementById(unitId)?.value || '分前';
+    if (!numRaw || Number(numRaw) <= 0) return '';
+    return `${numRaw}${unit}`;
+}
+
+// Helper: Parse openingBefore text back into number and unit for edit modal
+function parseOpeningBefore(val) {
+    const m = String(val || '').trim().match(/^(\d+(?:\.\d+)?)(分前|時間前)$/);
+    return m ? { num: m[1], unit: m[2] } : { num: '', unit: '分前' };
+}
+
 // Helper: Robust Date Parser (Safe handling for Mobile/Safari)
 function parseDate(input) {
     if (!input) return new Date();
@@ -1118,8 +1145,8 @@ function createMemberRow(matchId, member, hideName = false) {
     }
 
     let radiosHtml = subStatuses.map(opt => {
-        let label = opt.label;
-        if (isAway && opt.id === 4) label = 'ゴール裏以外';
+        const label = getStatusLabel(opt, match);
+        // (label resolved via getStatusLabel)
         return `
             <label class="radio-label">
                 <input type="radio" name="status_${key}" value="${opt.id}" ${effectiveStatus == opt.id ? 'checked' : ''} ${!isAttending ? 'disabled' : ''}>
@@ -1360,7 +1387,8 @@ async function submitAttendance(matchId, memberName) {
         }
 
         if (statusVal === null) {
-            alert('出席時の状態（開場30分前まで、開場後など）を選択してください。');
+            const firstLabel = getStatusLabel(STATUS_OPTIONS[0], match);
+            alert(`出席時の状態（${firstLabel}、開場後など）を選択してください。`);
             return;
         }
         
@@ -1503,6 +1531,7 @@ function setupEventListeners() {
                     location,
                     seatType,
                     deadline: (location === 'away' ? deadline : ''),
+                    openingBefore: (isAwayFree ? buildOpeningBefore('new-match-opening-before-num', 'new-match-opening-before-unit') : ''),
                     queueFlag: (isAwayFree ? queueFlag : false),
                     queueTime: (isAwayFree ? queueTime : ''),
                     lineOrgFlag: (isAwayFree ? lineOrgFlag : false),
@@ -1530,6 +1559,10 @@ function setupEventListeners() {
                 if (detailContainer) detailContainer.style.display = 'none';
 
                 document.getElementById('new-match-deadline').value = '';
+                const newObNum = document.getElementById('new-match-opening-before-num');
+                if (newObNum) newObNum.value = '';
+                const newObUnit = document.getElementById('new-match-opening-before-unit');
+                if (newObUnit) newObUnit.value = '分前';
                 document.getElementById('new-match-queue-flag').checked = false;
                 document.getElementById('new-match-queue-time').value = '';
                 document.getElementById('queue-time-container').style.display = 'none';
@@ -1611,6 +1644,7 @@ function setupEventListeners() {
             const isAway = (loc === 'away');
             const isFree = (seat === 'free');
 
+            const openingBeforeSec = document.getElementById('new-match-opening-before-section');
             const queueSec = document.getElementById('new-match-queue-section');
             const lineSec = document.getElementById('new-match-line-org-section');
 
@@ -1621,8 +1655,11 @@ function setupEventListeners() {
             if (isAway) {
                 awaySeatTypeContainer.style.display = 'flex';
                 awayGeneralDetails.style.display = 'flex';
+                if (openingBeforeSec) openingBeforeSec.style.display = isFree ? 'flex' : 'none';
 
-                if (queueSec) queueSec.style.display = isFree ? 'flex' : 'none';
+
+
+            if (queueSec) queueSec.style.display = isFree ? 'flex' : 'none';
                 if (lineSec) lineSec.style.display = isFree ? 'flex' : 'none';
 
                 if (isManualChange && isAway && isFree && !wasAwayFreeVisible) {
@@ -2184,6 +2221,11 @@ function openEditMatchModal(matchId) {
 
     // Set other fields with proper formatting
     deadlineInput.value = formatForInput(match.deadline, true);
+    const parsedOb = parseOpeningBefore(match.openingBefore);
+    const editObNum = document.getElementById('edit-match-opening-before-num');
+    const editObUnit = document.getElementById('edit-match-opening-before-unit');
+    if (editObNum) editObNum.value = parsedOb.num;
+    if (editObUnit) editObUnit.value = parsedOb.unit;
     queueFlagInput.checked = !!match.queueFlag;
     queueTimeInput.value = formatForInput(match.queueTime, true);
     lineOrgFlagInput.checked = !!match.lineOrgFlag;
@@ -2213,6 +2255,7 @@ function openEditMatchModal(matchId) {
 
         const seatContainer = document.getElementById('edit-away-seat-type-container');
         const generalDetails = document.getElementById('edit-away-general-details');
+        const openingBeforeSec = document.getElementById('edit-match-opening-before-section');
         const queueSec = document.getElementById('edit-match-queue-section');
         const lineSec = document.getElementById('edit-match-line-org-section');
 
@@ -2226,6 +2269,7 @@ function openEditMatchModal(matchId) {
             seatContainer.style.display = 'flex';
             generalDetails.style.display = 'flex';
 
+            if (openingBeforeSec) openingBeforeSec.style.display = isFree ? 'flex' : 'none';
             if (queueSec) queueSec.style.display = isFree ? 'flex' : 'none';
             if (lineSec) lineSec.style.display = isFree ? 'flex' : 'none';
 
@@ -2342,6 +2386,7 @@ function openEditMatchModal(matchId) {
             location: loc,
             seatType: (loc === 'away' ? seat : ''),
             deadline: (loc === 'away' ? deadlineInput.value : ''),
+            openingBefore: (loc === 'away' && seat === 'free' ? buildOpeningBefore('edit-match-opening-before-num', 'edit-match-opening-before-unit') : ''),
             awayNotice: document.getElementById('edit-match-away-notice').value,
             queueFlag: (loc === 'away' && seat === 'free' ? queueFlagInput.checked : false),
             queueTime: (loc === 'away' && seat === 'free' && queueFlagInput.checked ? queueTimeInput.value : ''),
@@ -2562,8 +2607,8 @@ function generateMatchSummaryContent(matchId) {
             if (!opt) return;
             const names = summary[opt.id];
             if (names && names.length > 0) {
-                let label = opt.label;
-                if (isAway && opt.id === 4) label = 'ゴール裏以外';
+                const label = getStatusLabel(opt, match);
+                // (label resolved via getStatusLabel)
                 html += `
                     <div class="summary-item active">
                         <span class="summary-count">${label}: ${names.length}名</span>
@@ -2635,6 +2680,7 @@ function generateMatchSummaryContent(matchId) {
 
 
 function generateAttendanceTable(matchId) {
+    const match = state.matches.find(m => m.id == matchId);
     let html = `
         <details class="attendance-table-details">
             <summary>詳細リストを表示</summary>
@@ -2664,7 +2710,7 @@ function generateAttendanceTable(matchId) {
         let statusLabel = '-';
         if (data.status) {
             const statusObj = STATUS_OPTIONS.find(s => s.id == data.status);
-            statusLabel = statusObj ? statusObj.label : '-';
+            statusLabel = statusObj ? getStatusLabel(statusObj, match) : '-';
         }
 
         const sectionLabel = SECTION_LABELS[member.section] || 'TOP';
