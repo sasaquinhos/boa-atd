@@ -9,7 +9,7 @@ const state = {
     leagues: []
 };
 
-const API_URL = 'https://script.google.com/macros/s/AKfycbyYBnoIPxRRkmt-3LCfZ7lNcgSVPRcN8uR3YMSbYG0O28XmkMytExEgrJx4OuTlyi_spg/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyilgRaYWqQ-TAn_X_R6Q_H1lmZmAsgIfbBZBh3_oTNrDcorpqY98p_ffkKIVR2e_s36g/exec';
 
 // DOM Elements
 const matchesContainer = document.getElementById('matches-container');
@@ -64,7 +64,7 @@ function getStatusLabel(opt, match) {
 
 // Helper: Build openingBefore text from number input and unit select (empty -> '')
 function buildOpeningBefore(numId, unitId) {
-    const numRaw = document.getElementById(numId)?.value?.trim();
+    const numRaw = (document.getElementById(numId)?.value || '').trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
     const unit = document.getElementById(unitId)?.value || '分前';
     if (!numRaw || Number(numRaw) <= 0) return '';
     return `${numRaw}${unit}`;
@@ -198,6 +198,7 @@ async function init() {
             setupEventListeners();
         }
 
+
     } catch (e) {
         console.error('Data sync failed:', e);
         if (!hasLocalData) {
@@ -238,7 +239,8 @@ async function loadData() {
         if (data.settings && data.settings.leagues) {
             try {
                 state.leagues = JSON.parse(data.settings.leagues);
-            } catch (e) {
+        
+    } catch (e) {
                 console.error('Failed to parse leagues settings:', e);
                 state.leagues = [];
             }
@@ -253,6 +255,7 @@ async function loadData() {
 
         // Save to local storage
         saveToLocal();
+
     } catch (e) {
         clearTimeout(timeoutId);
         throw e;
@@ -278,6 +281,9 @@ function loadFromLocal() {
         if (data.leagues) state.leagues = data.leagues;
 
         return true;
+
+
+
     } catch (e) {
         console.error('Error loading from local storage:', e);
         return false;
@@ -295,6 +301,7 @@ function saveToLocal() {
             timestamp: new Date().getTime()
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
     } catch (e) {
         console.error('Error saving to local storage:', e);
     }
@@ -363,6 +370,7 @@ async function authenticate() {
             alert('パスワードが違います。トップページに戻ります。');
             window.location.href = '../index.html';
         }
+
     } catch (e) {
         console.error('Authentication error:', e);
         alert('通信エラーが発生しました。トップページに戻ります。');
@@ -413,11 +421,14 @@ async function apiCall(action, payload = {}) {
         if (json.result !== 'success') {
             throw new Error(json.error || 'Unknown server error');
         }
+        return true;
+
 
     } catch (e) {
         console.error('API Error:', e);
         // Only alert if it's not a generic "Failed to fetch" on unload (optional, but good for UX)
         alert('保存に失敗しました: ' + (e.message || e.toString()));
+        return false;
     }
 }
 
@@ -1949,7 +1960,8 @@ function setupEventListeners() {
                     } else {
                         alert('エラー: ' + (json.error || '更新に失敗しました。'));
                     }
-                } catch (e) {
+            
+    } catch (e) {
                     console.error('Password update error:', e);
                     alert('通信エラーが発生しました。');
                 } finally {
@@ -2372,7 +2384,7 @@ function openEditMatchModal(matchId) {
     modal.style.display = 'flex';
 
     // Save/Cancel
-    document.getElementById('save-edit-match').onclick = () => {
+    document.getElementById('save-edit-match').onclick = async () => {
         const loc = Array.from(locRadios).find(r => r.checked)?.value || 'home';
         const seat = Array.from(seatRadios).find(r => r.checked)?.value || 'free';
 
@@ -2400,13 +2412,26 @@ function openEditMatchModal(matchId) {
         }
 
         // Update local state
-        const idx = state.matches.findIndex(m => m.id === matchId);
+        const idx = state.matches.findIndex(m => String(m.id) === String(matchId));
         if (idx !== -1) {
-            state.matches[idx] = { ...state.matches[idx], ...updatedMatch };
-            saveToLocal();
-            renderMatches();
-            modal.style.display = 'none';
-            apiCall('update_match', updatedMatch);
+            const saveBtn = document.getElementById('save-edit-match');
+            const originalText = saveBtn ? saveBtn.textContent : '保存';
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.textContent = '保存中...';
+            }
+            const ok = await apiCall('update_match', updatedMatch);
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = originalText;
+            }
+            if (ok) {
+                state.matches[idx] = { ...state.matches[idx], ...updatedMatch };
+                saveToLocal();
+                renderMatches();
+                modal.style.display = 'none';
+                alert('試合情報を保存しました');
+            }
         }
     };
 
