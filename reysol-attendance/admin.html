@@ -137,6 +137,18 @@
                                 <span style="font-weight: bold; font-size: 0.9rem;">回答期限:</span>
                                 <input type="datetime-local" id="new-match-deadline" style="padding: 0.3rem;">
                             </div>
+                            <div id="new-match-opening-before-section"
+                                style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                <span style="font-weight: bold; font-size: 0.9rem;">開場前の目安:</span>
+                                <input type="number" id="new-match-opening-before-num" min="1" placeholder="例: 30"
+                                    style="width: 75px; padding: 0.3rem;">
+                                <select id="new-match-opening-before-unit" style="padding: 0.3rem;">
+                                    <option value="分前" selected>分前</option>
+                                    <option value="時間前">時間前</option>
+                                </select>
+                                <span style="font-size: 0.9rem;">まで</span>
+                                <span style="font-size: 0.78rem; color: #666;">（未入力時は「開場前まで」）</span>
+                            </div>
                             <div id="new-match-queue-section"
                                 style="display: flex; flex-direction: column; gap: 0.5rem;">
                                 <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -348,6 +360,18 @@
                         <span style="font-weight: bold; font-size: 0.9rem;">回答期限:</span>
                         <input type="datetime-local" id="edit-match-deadline" style="padding: 0.3rem;">
                     </div>
+                    <div id="edit-match-opening-before-section"
+                        style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                        <span style="font-weight: bold; font-size: 0.9rem;">開場前の目安:</span>
+                        <input type="number" id="edit-match-opening-before-num" min="1" placeholder="例: 30"
+                            style="width: 75px; padding: 0.3rem;">
+                        <select id="edit-match-opening-before-unit" style="padding: 0.3rem;">
+                            <option value="分前">分前</option>
+                            <option value="時間前">時間前</option>
+                        </select>
+                        <span style="font-size: 0.9rem;">まで</span>
+                        <span style="font-size: 0.78rem; color: #666;">（未入力時は「開場前まで」）</span>
+                    </div>
                     <div id="edit-match-queue-section" style="display: flex; flex-direction: column; gap: 0.5rem;">
                         <div style="display: flex; align-items: center; gap: 0.5rem;">
                             <label
@@ -417,7 +441,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=2.4.8"></script>
+    <script src="app.js?v=2.5.1"></script>
 </body>
 
 </html>
